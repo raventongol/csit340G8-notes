@@ -1,25 +1,20 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import NoteCard from './NoteCard.jsx'
 
-
 const API_URL = import.meta.env.VITE_API_URL
 
 function Notes() {
-
   const [notes, setNotes] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [form, setForm] = useState(() => {
-  const saved = localStorage.getItem('draft')
-  return saved ? JSON.parse(saved) : { title: '', body: '' }
-})
-
+    const saved = localStorage.getItem('draft')
+    return saved ? JSON.parse(saved) : { title: '', body: '' }
+  })
 
   const [search, setSearch] = useState('')
 
-
   const filteredNotes = useMemo(() => {
-
     return notes.filter((note) =>
       note.title.toLowerCase().includes(search.toLowerCase())
     )
@@ -49,14 +44,13 @@ function Notes() {
     }
   }, [])
 
-    useEffect(() => {
+  useEffect(() => {
     const id = setTimeout(() => {
       localStorage.setItem('draft', JSON.stringify(form))
       console.log('draft saved:', form.title)
     }, 1000)
     return () => clearTimeout(id)
   }, [form])
-
 
   function handleChange(e) {
     setForm({
@@ -65,7 +59,7 @@ function Notes() {
     })
   }
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault()
 
     const title = form.title.trim()
@@ -75,19 +69,23 @@ function Notes() {
       return
     }
 
-    const newNote = {
-      id: Date.now(),
-      title,
-      body,
+    try {
+      const res = await fetch(API_URL + '/notes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title, body }),
+      })
+      if (!res.ok) {
+        throw new Error('The server answered ' + res.status)
+      }
+      const newNote = await res.json()
+      setNotes([...notes, newNote])
+      setForm({ title: '', body: '' })
+      titleRef.current.focus()
+    } catch (err) {
+      setError(err.message)
     }
-
-    setNotes([...notes, newNote])
-
-    setForm({title: '', body: '',})
-    titleRef.current.focus()
   }
-
-
 
   const handleDelete = useCallback((id) => {
     setNotes(notes.filter((note) => note.id !== id))
